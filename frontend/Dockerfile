@@ -36,6 +36,8 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+RUN chgrp -R 0 /app && chmod -R g=u /app
+
 USER 1001
 EXPOSE 3000
 
