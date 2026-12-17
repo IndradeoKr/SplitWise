@@ -1,0 +1,183 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: splitwise-backend
+  labels:
+    app: splitwise-backend
+    app.kubernetes.io/name: splitwise-backend
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: splitwise-clone
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: splitwise-backend
+  template:
+    metadata:
+      labels:
+        app: splitwise-backend
+        app.kubernetes.io/name: splitwise-backend
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: splitwise-clone
+    spec:
+      # Compatible with OpenShift restricted-v2 SCC: never hardcode runAsUser so OpenShift injects namespace UID
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: image-registry.openshift-image-registry.svc:5000/splitwise/splitwise-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 4000
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: NODE_ENV
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: BACKEND_PORT
+            - name: DATABASE_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: DATABASE_HOST
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: DATABASE_HOST
+            - name: DATABASE_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: DATABASE_PORT
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: DATABASE_PORT
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_USER
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_DB
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_DB
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: POSTGRES_DB
+            - name: DB_MIGRATIONS_RUN
+              value: "true"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: splitwise-secrets
+                  key: JWT_SECRET
+            - name: JWT_EXPIRES_IN
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: JWT_EXPIRES_IN
+            - name: FRONTEND_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: FRONTEND_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          # Probes target /api/docs (Swagger endpoint guaranteed by API contract; can also point to /api/v1/health)
+          readinessProbe:
+            httpGet:
+              path: /api/docs
+              port: 4000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/docs
+              port: 4000
+            initialDelaySeconds: 25
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: splitwise-backend
+  labels:
+    app: splitwise-backend
+    app.kubernetes.io/part-of: splitwise-clone
+spec:
+  type: ClusterIP
+  selector:
+    app: splitwise-backend
+  ports:
+    - name: http
+      port: 4000
+      targetPort: 4000
+      protocol: TCP
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: splitwise-backend
+  labels:
+    app: splitwise-backend
+    app.kubernetes.io/part-of: splitwise-clone
+spec:
+  to:
+    kind: Service
+    name: splitwise-backend
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

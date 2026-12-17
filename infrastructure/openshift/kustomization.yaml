@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+commonLabels:
+  app.kubernetes.io/managed-by: kustomize
+
+resources:
+  - 01-secrets-configmaps.yaml
+  - 02-postgres.yaml
+  - 03-backend.yaml
+  - 04-frontend.yaml
+
+images:
+  - name: image-registry.openshift-image-registry.svc:5000/splitwise/splitwise-backend
+    newTag: latest
+  - name: image-registry.openshift-image-registry.svc:5000/splitwise/splitwise-frontend
+    newTag: latest

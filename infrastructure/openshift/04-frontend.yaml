@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: splitwise-frontend
+  labels:
+    app: splitwise-frontend
+    app.kubernetes.io/name: splitwise-frontend
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: splitwise-clone
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: splitwise-frontend
+  template:
+    metadata:
+      labels:
+        app: splitwise-frontend
+        app.kubernetes.io/name: splitwise-frontend
+        app.kubernetes.io/component: web
+        app.kubernetes.io/part-of: splitwise-clone
+    spec:
+      # OpenShift restricted-v2 SCC compatible (arbitrary non-root UID assigned by namespace)
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: image-registry.openshift-image-registry.svc:5000/splitwise/splitwise-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: NODE_ENV
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: FRONTEND_PORT
+            - name: NEXT_PUBLIC_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: splitwise-config
+                  key: NEXT_PUBLIC_API_URL
+            - name: INTERNAL_API_URL
+              value: "http://splitwise-backend:4000/api/v1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: splitwise-frontend
+  labels:
+    app: splitwise-frontend
+    app.kubernetes.io/part-of: splitwise-clone
+spec:
+  type: ClusterIP
+  selector:
+    app: splitwise-frontend
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: splitwise-frontend
+  labels:
+    app: splitwise-frontend
+    app.kubernetes.io/part-of: splitwise-clone
+spec:
+  to:
+    kind: Service
+    name: splitwise-frontend
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
