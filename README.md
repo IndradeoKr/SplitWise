@@ -51,7 +51,7 @@ docker compose -f infrastructure/docker-compose.yml up --build -d
 | **Frontend Web App** | `http://localhost:3000` | Next.js App Router UI |
 | **Backend REST API** | `http://localhost:4000/api/v1` | NestJS API base URL |
 | **Swagger / OpenAPI UI** | `http://localhost:4000/api/docs` | Interactive API explorer |
-| **PostgreSQL 15** | `localhost:5432` | Default DB: `splitwise` (`postgres` / `postgres`) |
+| **PostgreSQL 15** | `localhost:5432` | Default DB: `splitwise` (configured via environment variables) |
 | **Redis 7** | `localhost:6379` | Optional cache / rate-limit store |
 
 To view logs or tear down:
@@ -81,16 +81,20 @@ docker compose -f infrastructure/docker-compose.yml up -d postgres
 Create `backend/.env`:
 
 ```env
-PORT=4000
 NODE_ENV=development
-DATABASE_HOST=localhost
-DATABASE_PORT=5432
-DATABASE_USER=postgres
-DATABASE_PASSWORD=postgres
-DATABASE_NAME=splitwise
-JWT_SECRET=local-dev-super-secret-jwt-key-min-32-chars
-JWT_EXPIRES_IN=7d
+PORT=4000
 FRONTEND_URL=http://localhost:3000
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=your_local_db_password
+DB_NAME=splitwise
+DB_SYNCHRONIZE=false
+DB_SSL=false
+
+JWT_SECRET=your_local_jwt_secret_min_32_characters
+JWT_EXPIRES_IN=7d
 ```
 
 Install dependencies, run migrations, and launch NestJS in watch mode:
@@ -133,7 +137,6 @@ Covers deterministic `₹100 / 3` paise rounding, `EXACT` & `PERCENTAGE` split i
 ```bash
 cd backend
 npm test
-npm run test:e2e
 npm run test:cov
 ```
 
